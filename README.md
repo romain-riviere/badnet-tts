@@ -51,3 +51,14 @@ désinstallée. Elles proviennent de l'étiquette `v1.0.0` du dépôt `rhasspy/p
 Les clés sont stockées dans le stockage de l'extension (`chrome.storage.local`), illisible par les scripts de BadNet.
 Ne partagez pas votre profil de navigateur. Les requêtes passent par `background.js`, qui n'autorise que les
 serveurs des moteurs ci-dessus.
+
+## Licence
+
+Copyright (C) 2026 Romain Rivière.
+
+Ce programme est un logiciel libre, distribué sous la [GNU General Public License v3](LICENSE) ou toute version
+ultérieure. Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, à condition que toute version
+redistribuée (modifiée ou non) reste sous la même licence et que son code source soit publié.
+
+Les composants tiers inclus dans `extension/vendor/` gardent leur propre licence : voir
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Romain Rivière
 // Bumps the extension version, commits, tags and pushes. The pushed tag starts the
 // GitHub Actions release workflow (.github/workflows/release.yml), which uploads the
 // build to the Chrome Web Store and submits it for review.

@@ -10,6 +10,8 @@
 // @match        https://www.badnet.org/*
 // @grant        none
 // @run-at       document-idle
+// @license      GPL-3.0-or-later
+// @copyright    2026, Romain Rivière
 // ==/UserScript==
 
 (function () {

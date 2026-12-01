@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Romain Rivière
 // Background service worker.
 //  - 'bntts-fetch': network proxy for the cloud TTS engines (avoids CORS issues in the content script).
 //  - 'bntts-piper': forwards Piper commands to the offscreen document that runs Piper in WebAssembly.

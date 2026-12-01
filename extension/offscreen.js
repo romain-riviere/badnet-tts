@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Romain Rivière
 // Hidden extension page that runs Piper (WebAssembly). Driven by background.js.
 import * as engine from './piper-engine.js';
 

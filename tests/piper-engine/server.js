@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Romain Rivière
 // Test harness for extension/piper-engine.js in a normal browser page.
 //
 //   node tests/piper-engine/server.js
