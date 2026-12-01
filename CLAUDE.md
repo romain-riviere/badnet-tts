@@ -4,17 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Chrome/Edge Manifest V3 extension that adds French text-to-speech announcements to BadNet's "Déroulement" (live match scheduling) page. Plain JavaScript, no build step, no package.json, no linter. All user-facing strings (UI, error messages, spoken text) are in French; keep them French.
+Chrome/Edge Manifest V3 extension that adds French text-to-speech announcements to BadNet's "Déroulement" (live match scheduling) page. Plain JavaScript, no build step for the extension itself, no dependencies, no linter. All user-facing strings (UI, error messages, spoken text) are in French; keep them French.
 
 The loadable extension is the `extension/` folder (not the repo root): `chrome://extensions` → Developer mode → "Load unpacked" → `extension/`. After edits: reload the extension (⟳), then F5 on the BadNet page.
 
 ## Commands
 
-- Build the Chrome Web Store zip (strips the dev `"key"` from the manifest, outputs `dist/badnet-tts-<version>.zip`):
-  `powershell -ExecutionPolicy Bypass -File tools\build-store-zip.ps1`
-- Release: push a tag `v<version>` matching the manifest. [.github/workflows/release.yml](.github/workflows/release.yml) checks the versions, runs the same build script, uploads and submits the zip through the Chrome Web Store API v2, and creates a GitHub release. Needs `CWS_*` repository secrets (listed at the top of the workflow).
+Dev scripts are dependency-free Node (>= 18) so they run on Windows, Linux and macOS; `package.json` only holds npm scripts (no `npm install` needed).
+
+- Build the Chrome Web Store zip: `npm run build` ([tools/build.mjs](tools/build.mjs)). Strips the dev `"key"` from the manifest and writes `dist/badnet-tts-<version>.zip` with its own minimal zip writer (forward-slash paths, fixed timestamps, reproducible).
+- Release: `npm run release -- patch|minor|major|<x.y.z>` ([tools/release.mjs](tools/release.mjs); flags `--dry-run`, `--no-push`, `--yes`). Requires a clean working tree. It bumps the version in both `manifest.json` and the `badnet-tts.js` userscript header, commits `Release vX`, tags `vX` and pushes (after confirmation). The tag push triggers [.github/workflows/release.yml](.github/workflows/release.yml), which checks the versions, runs `npm run build`, uploads and submits the zip through the Chrome Web Store API v2, and creates a GitHub release. Needs `CWS_*` repository secrets (listed at the top of the workflow).
 - Piper engine test harness (no extension APIs needed):
-  `node tests/piper-engine/server.js`, then open `http://localhost:8765/test.html` in Chrome/Edge. The page downloads voices, synthesizes, and POSTs results/WAVs to `tests/piper-engine/out/` (`result.json` is also printed to the console). It requires internet access (Hugging Face voice catalogue).
+  `npm run test:piper`, then open `http://localhost:8765/test.html` in Chrome/Edge. The page downloads voices, synthesizes, and POSTs results/WAVs to `tests/piper-engine/out/` (`result.json` is also printed to the console). It requires internet access (Hugging Face voice catalogue).
 
 There is no automated test suite for the content script; verify it against a real BadNet page (`test.badnet.org` is in the match list).
 
@@ -41,4 +42,4 @@ Three execution contexts communicate via `chrome.runtime.sendMessage`:
 
 - The manifest `"key"` pins the dev extension ID (`mjekglggedjfkbmpgjhmecoknibfnolb`); the store build removes it.
 - Version is duplicated in [manifest.json](extension/manifest.json) and the userscript header of `badnet-tts.js`; bump both.
-- Line endings: LF everywhere except `.ps1`/`.bat` (CRLF), per `.gitattributes`.
+- Line endings: LF everywhere, per `.gitattributes`.

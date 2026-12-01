@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BadNet TTS Annonces
 // @namespace    badnet-tts
-// @version      2.0.0
+// @version      0.0.1
 // @description  Annonces vocales (text-to-speech) sur la page Déroulement de BadNet
 // @match        https://test.badnet.org/*
 // @match        https://badnet.fr/*

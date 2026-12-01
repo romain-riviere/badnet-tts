@@ -1,0 +1,13 @@
+{
+  "name": "badnet-tts",
+  "private": true,
+  "description": "Dev scripts for the BadNet TTS Chrome extension (the extension itself is in extension/).",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "release": "node tools/release.mjs",
+    "test:piper": "node tests/piper-engine/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

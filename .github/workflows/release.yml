@@ -1,7 +1,7 @@
 # Release to the Chrome Web Store.
 #
 # Trigger: push a tag matching the extension version, e.g.
-#   git tag v2.0.1 && git push origin v2.0.1
+#   npm run release -- patch     (bumps the version, commits, tags and pushes; see tools/release.mjs)
 # or run manually from the Actions tab (builds and uploads; publishing is optional).
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
@@ -56,9 +56,12 @@ jobs:
           fi
           echo "version=$manifest" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Build store zip
-        shell: pwsh
-        run: ./tools/build-store-zip.ps1
+        run: npm run build
 
       - name: Check zip contents
         run: |
