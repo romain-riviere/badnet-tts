@@ -3,6 +3,12 @@
   "name": "BadNet TTS Annonces",
   "version": "0.0.2",
   "description": "Annonces vocales (text-to-speech) sur la page Déroulement de BadNet.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv7DjJjRh2cfb2T+EkpGXq3/dGf05xiQPZ0eAML/c8110w2/x0WiYv/LL7J3SEKcx78wn3jAJ5Hlyhfem+8QXSpCuKN3veTvdVu0/aUBIPYD19GW7B15B+wQqdBVothsHmth+eWsyyZ3bLbEvsuaHaKh5f17hIPQcx2X1kPj+XYBtxftu9ZmGAeBlbL+7RUYe7loJsJihGf4qjf49ED7F4j3gx9PD1hTqlgr7gUlghDZpeLSsTZhMq+AUnijUmCSJrpzUA8idYMKoo1uUk+EMuZ8SnRYBU0Tq21AJay6sI0hmm+WC8VuoCowXJH/deTnHJLYlA8uHXomX5LD0ci0oqQIDAQAB",
   "permissions": ["storage", "offscreen"],
   "host_permissions": [

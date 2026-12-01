@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Romain Rivière
 // Piper text-to-speech running fully in the browser (WebAssembly).
 //  - phonemes: espeak-ng via piper_phonemize (vendor/piper)
 //  - neural voice: onnxruntime-web (vendor/ort, global `ort` loaded by a <script> tag)

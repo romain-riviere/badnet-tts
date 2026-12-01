@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Romain Rivière
 // Builds the Chrome Web Store upload: dist/badnet-tts-<version>.zip
 // The Store assigns its own extension ID, so the development "key" is removed from manifest.json.
 //
@@ -96,6 +98,10 @@ function zip(entries) {
 }
 
 const entries = listFiles(SRC).map((name) => ({ name, data: fs.readFileSync(path.join(SRC, name)) }));
+// Licence texts live at the repo root; ship them in the zip too (GPL: the licence travels with every copy).
+for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+  entries.push({ name, data: fs.readFileSync(path.join(ROOT, name)) });
+}
 const manifestEntry = entries.find((e) => e.name === 'manifest.json');
 if (!manifestEntry) throw new Error('extension/manifest.json not found');
 const manifest = JSON.parse(manifestEntry.data.toString('utf8'));
