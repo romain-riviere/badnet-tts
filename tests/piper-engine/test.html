@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/ext/vendor/ort/ort.wasm.min.js"></script>
+<script type="module">
+  const log = [];
+  const post = (name, body) => fetch('/result', { method: 'POST', headers: { 'x-name': name }, body });
+  try {
+    const eng = await import('/ext/piper-engine.js');
+    const fr = await eng.catalog('fr');
+    log.push('catalog fr: ' + fr.map((v) => v.key).join(', '));
+    let t = performance.now();
+    await eng.addVoice('fr_FR-siwis-medium', () => {});
+    log.push('download siwis: ' + Math.round(performance.now() - t) + ' ms');
+    log.push('installed: ' + JSON.stringify(await eng.installedVoices()));
+
+    const text = 'Terrain 1. Match numéro 1. Martin Abrami et Loïc Alarcon contre Tom Adler et Brivaël Aipar. Terrain 1, match numéro 1.';
+    t = performance.now();
+    let wav = await eng.synthesize(text, 'fr_FR-siwis-medium', 1);
+    log.push('synth #1 (cold): ' + Math.round(performance.now() - t) + ' ms, ' + wav.size + ' bytes');
+    t = performance.now();
+    wav = await eng.synthesize('Terrain 2. Début du match, s’il vous plait.', '', 1);
+    log.push('synth #2 (warm, default voice): ' + Math.round(performance.now() - t) + ' ms, ' + wav.size + ' bytes');
+    await post('browser-full.wav', await (await eng.synthesize(text, 'fr_FR-siwis-medium', 1)).arrayBuffer());
+
+    // multi-speaker voice
+    t = performance.now();
+    await eng.addVoice('fr_FR-upmc-medium', () => {});
+    const upmc = (await eng.installedVoices()).find((v) => v.key === 'fr_FR-upmc-medium');
+    log.push('upmc speakers: ' + JSON.stringify(upmc.speakers));
+    wav = await eng.synthesize('Terrain 3. Début du match, s’il vous plait.', 'fr_FR-upmc-medium:1', 1);
+    log.push('upmc pierre: ' + Math.round(performance.now() - t) + ' ms total, ' + wav.size + ' bytes');
+    await post('browser-pierre.wav', await wav.arrayBuffer());
+
+    await eng.removeVoice('fr_FR-upmc-medium');
+    log.push('after remove: ' + (await eng.installedVoices()).map((v) => v.key).join(', '));
+    log.push('OK');
+  } catch (e) {
+    log.push('ERROR: ' + (e && e.stack || e));
+  }
+  await post('result.json', JSON.stringify(log, null, 1));
+</script>

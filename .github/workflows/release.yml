@@ -1,0 +1,134 @@
+# Release to the Chrome Web Store.
+#
+# Trigger: push a tag matching the extension version, e.g.
+#   git tag v2.0.1 && git push origin v2.0.1
+# or run manually from the Actions tab (builds and uploads; publishing is optional).
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   CWS_PUBLISHER_ID   Developer Dashboard → Account → Publisher ID
+#   CWS_EXTENSION_ID   ID of the item in the Chrome Web Store (not the dev ID from the manifest "key")
+#   CWS_CLIENT_ID      OAuth client (Google Cloud project with the Chrome Web Store API enabled)
+#   CWS_CLIENT_SECRET
+#   CWS_REFRESH_TOKEN  refresh token for the account that owns the item, scope
+#                      https://www.googleapis.com/auth/chromewebstore
+#
+# The first version of the item must be created by hand in the Developer Dashboard;
+# the API can only update an existing item.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Submit for review after upload'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # GitHub release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version
+        id: version
+        run: |
+          set -euo pipefail
+          manifest=$(jq -r .version extension/manifest.json)
+          userscript=$(sed -n 's|^// @version[[:space:]]*||p' extension/badnet-tts.js | tr -d '[:space:]')
+          echo "manifest.json: $manifest, badnet-tts.js: $userscript"
+          if [ "$manifest" != "$userscript" ]; then
+            echo "::error::Version mismatch: manifest.json=$manifest, badnet-tts.js @version=$userscript"
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$manifest" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match manifest version v$manifest"
+            exit 1
+          fi
+          echo "version=$manifest" >> "$GITHUB_OUTPUT"
+
+      - name: Build store zip
+        shell: pwsh
+        run: ./tools/build-store-zip.ps1
+
+      - name: Check zip contents
+        run: |
+          set -euo pipefail
+          zip="dist/badnet-tts-${{ steps.version.outputs.version }}.zip"
+          unzip -l "$zip"
+          if unzip -p "$zip" manifest.json | jq -e 'has("key")' > /dev/null; then
+            echo "::error::manifest.json in the zip still contains the development \"key\""
+            exit 1
+          fi
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: badnet-tts-${{ steps.version.outputs.version }}
+          path: ${{ env.ZIP }}
+
+      - name: Get access token
+        env:
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          set -euo pipefail
+          token=$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=$CLIENT_ID" \
+            --data-urlencode "client_secret=$CLIENT_SECRET" \
+            --data-urlencode "refresh_token=$REFRESH_TOKEN" \
+            --data-urlencode "grant_type=refresh_token" | jq -r .access_token)
+          echo "::add-mask::$token"
+          echo "CWS_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Upload to Chrome Web Store
+        env:
+          ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          set -euo pipefail
+          api=https://chromewebstore.googleapis.com
+          res=$(curl -sS --fail-with-body -X POST "$api/upload/v2/$ITEM:upload" \
+            -H "Authorization: Bearer $CWS_TOKEN" \
+            -H "Content-Type: application/zip" \
+            --data-binary "@$ZIP")
+          echo "$res"
+          state=$(jq -r '.uploadState // empty' <<< "$res")
+          for i in $(seq 1 30); do
+            [ "$state" = "IN_PROGRESS" ] || break
+            sleep 10
+            res=$(curl -sS --fail-with-body "$api/v2/$ITEM:fetchStatus" -H "Authorization: Bearer $CWS_TOKEN")
+            state=$(jq -r '.lastAsyncUploadState // empty' <<< "$res")
+            echo "upload state: $state"
+          done
+          if [ "$state" != "SUCCEEDED" ]; then
+            echo "$res"
+            echo "::error::Upload did not succeed (state: ${state:-unknown})"
+            exit 1
+          fi
+
+      - name: Submit for review
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          set -euo pipefail
+          curl -sS --fail-with-body -X POST "https://chromewebstore.googleapis.com/v2/$ITEM:publish" \
+            -H "Authorization: Bearer $CWS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+
+      - name: GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$GITHUB_REF_NAME" --generate-notes

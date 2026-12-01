@@ -1,0 +1,13 @@
+# Store build output
+dist/
+
+# Test harness output
+tests/**/out/
+tests/**/*-profile/
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.log
