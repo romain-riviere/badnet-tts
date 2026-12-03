@@ -271,12 +271,12 @@
       help: {
         intro: 'Gratuit, sans compte ni clé : la voix est calculée sur cet ordinateur. Fonctionne sans internet une fois la voix téléchargée.',
         steps: [
-          'Dans « Télécharger une voix », laissez la langue « Français ».',
-          'Choisissez une voix (fr_FR-siwis-medium est recommandée) et cliquez sur « Télécharger » (quelques dizaines de Mo, une seule fois).',
-          'Sélectionnez-la dans la liste « Voix », puis cliquez sur « Tester ».',
-          'Qualité « medium » ou « high » conseillée ; « low » est plus rapide mais moins naturelle.',
+          'Dans « Voix conseillées », cliquez sur « Installer » à côté de Siwis (voix féminine, recommandée) ou de Pierre (voix masculine). Quelques dizaines de Mo, une seule fois.',
+          'La voix est sélectionnée automatiquement : cliquez sur « Tester ».',
+          'Comparez les deux voix dans la salle, à travers la sono, et gardez celle qui porte le mieux.',
+          'Évitez les voix « low » : leur son plus étouffé est moins intelligible dans une salle.',
         ],
-        cost: 'Gratuit. Uniquement dans l’extension Chrome / Edge (pas en userscript).',
+        cost: 'Gratuit. Uniquement dans l’extension Chrome / Edge (pas en userscript). Les noms à consonance anglaise ou slave peuvent être mal prononcés : testez-les avant le tournoi.',
         links: [['Écouter les voix Piper', 'https://rhasspy.github.io/piper-samples/']],
       },
       defaults: { voice: '' },
@@ -794,6 +794,17 @@
     ['it', 'Italiano'], ['nl', 'Nederlands'], ['pt', 'Português'], ['', 'Toutes les langues'],
   ];
   const PIPER_RECOMMENDED = 'fr_FR-siwis-medium';
+  // Voices suggested for announcements over a PA system ("medium" = best quality available in French).
+  const PIPER_SUGGESTED = [
+    {
+      key: 'fr_FR-siwis-medium', speaker: '', title: 'Siwis', who: 'voix féminine',
+      note: 'recommandée – licence CC BY 4.0 (données SIWIS)', approxMB: 63,
+    },
+    {
+      key: 'fr_FR-upmc-medium', speaker: 'pierre', title: 'Pierre', who: 'voix masculine',
+      note: 'alternative – licence CC BY-SA 4.0 (UPMC)', approxMB: 75,
+    },
+  ];
 
   function renderPiper(box, cfg) {
     const status = el('div', { className: 'bntts-status', textContent: 'Chargement du moteur Piper…' });
@@ -807,11 +818,20 @@
     const bAdd = el('button', { type: 'button', textContent: 'Télécharger' });
 
     const installedBlock = el('div', {}, [el('label', {}, ['Voix', voiceSel]), bRemove]);
+    const updateBox = el('div');
+    const suggestBox = el('div', { className: 'bntts-suggest' });
     box.append(
       status,
       progress,
+      updateBox,
       installedBlock,
-      el('div', { className: 'bntts-sub', textContent: 'Télécharger une voix' }),
+      el('div', { className: 'bntts-sub', textContent: 'Voix conseillées' }),
+      suggestBox,
+      el('div', {
+        className: 'bntts-hint',
+        textContent: 'Les deux se valent : comparez-les dans la salle, à travers la vraie sono.',
+      }),
+      el('div', { className: 'bntts-sub', textContent: 'Autres voix' }),
       el('label', {}, ['Langue', langSel]),
       el('div', { className: 'bntts-row' }, [catSel, bAdd]),
       el('div', {
@@ -822,8 +842,71 @@
 
     let pollTimer = null;
     let lastJobState = null;
+    let pendingSelect = null; // { key, speaker } to select once its download finishes
+    let installed = [];
     const catalogs = {};
     const alive = () => document.body.contains(box);
+
+    // Voice spec for a suggested voice once installed ("key" or "key:speakerId").
+    function suggestedSpec(sug, voices) {
+      const v = voices.find((x) => x.key === sug.key);
+      if (!v) return null;
+      if (!sug.speaker) return v.key;
+      const sp = (v.speakers || []).find((x) => String(x.name).toLowerCase() === sug.speaker);
+      return sp ? v.key + ':' + sp.id : v.key;
+    }
+
+    function selectVoice(spec) {
+      cfg.voice = spec;
+      saveSettings();
+      fillVoices(installed);
+      renderSuggestions(installed, false);
+      piperCmd('warmup', { voice: cfg.voice });
+    }
+
+    async function download(key) {
+      lastJobState = 'running';
+      apply(await piperCmd('addVoice', { voice: key }));
+    }
+
+    function renderSuggestions(voices, running) {
+      suggestBox.textContent = '';
+      // "Automatique" = first installed French voice, default speaker (same rule as the engine).
+      const auto = voices.find((v) => v.lang === 'fr_FR') || voices[0];
+      PIPER_SUGGESTED.forEach((sug) => {
+        const spec = suggestedSpec(sug, voices);
+        const inUse = !!spec && (cfg.voice === spec || (!cfg.voice && !!auto && spec === auto.key));
+        const btn = el('button', { type: 'button' });
+        if (inUse) { btn.textContent = '✓ Utilisée'; btn.disabled = true; }
+        else if (spec) { btn.textContent = 'Utiliser'; btn.addEventListener('click', () => selectVoice(spec)); }
+        else {
+          btn.textContent = 'Installer (~' + sug.approxMB + ' Mo)';
+          btn.disabled = running;
+          btn.addEventListener('click', () => { pendingSelect = sug; download(sug.key); });
+        }
+        suggestBox.append(el('div', { className: 'bntts-suggest-item' + (inUse ? ' bntts-in-use' : '') }, [
+          el('div', {}, [
+            el('strong', { textContent: (sug.key === PIPER_RECOMMENDED ? '★ ' : '') + sug.title }),
+            el('span', { textContent: ' – ' + sug.who }),
+            el('div', { className: 'bntts-hint', textContent: sug.note }),
+          ]),
+          btn,
+        ]));
+      });
+    }
+
+    // Voices downloaded by an older version, for which a licence-clean retrained revision exists.
+    function renderUpdates(voices, running) {
+      updateBox.textContent = '';
+      voices.filter((v) => v.outdated).forEach((v) => {
+        const b = el('button', { type: 'button', textContent: 'Mettre à jour', disabled: running });
+        b.addEventListener('click', () => download(v.key));
+        updateBox.append(el('div', { className: 'bntts-status bntts-warn bntts-row' }, [
+          el('span', { textContent: 'Nouvelle version de ' + v.key + ' (réentraînée, licence clarifiée).' }),
+          b,
+        ]));
+      });
+    }
 
     function fillVoices(voices) {
       voiceSel.textContent = '';
@@ -851,8 +934,11 @@
         catalogs[lang] = r.voices;
       }
       catSel.textContent = '';
-      catalogs[lang].forEach((v) => {
-        const label = v.key + ' – ' + v.quality + (v.speakers > 1 ? ', ' + v.speakers + ' voix' : '') +
+      const suggested = PIPER_SUGGESTED.map((x) => x.key);
+      const rank = (v) => (suggested.includes(v.key) ? 0 : v.quality === 'low' || v.quality === 'x_low' ? 2 : 1);
+      catalogs[lang].slice().sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key)).forEach((v) => {
+        const label = (suggested.includes(v.key) ? '★ ' : '') + v.key + ' – ' + v.quality +
+          (rank(v) === 2 ? ' (déconseillée en sono)' : '') + (v.speakers > 1 ? ', ' + v.speakers + ' voix' : '') +
           ', ' + v.sizeMB + ' Mo' + (v.installed ? ' ✓' : '');
         const o = new Option(label, v.key);
         o.disabled = !!v.installed;
@@ -871,9 +957,12 @@
         status.textContent = 'Moteur Piper : ' + st.error;
         return;
       }
+      installed = st.voices;
       fillVoices(st.voices);
       const job = st.job;
       const running = job && job.state === 'running';
+      renderSuggestions(st.voices, running);
+      renderUpdates(st.voices, running);
       bAdd.disabled = running;
       progress.style.display = running ? '' : 'none';
       if (running) {
@@ -888,13 +977,16 @@
         status.textContent = 'Échec du téléchargement de ' + job.key + ' : ' + job.error;
       } else if (!st.voices.length) {
         status.className = 'bntts-status bntts-warn';
-        status.textContent = 'Aucune voix installée. Téléchargez-en une ci-dessous (' + PIPER_RECOMMENDED + ' recommandée).';
+        status.textContent = 'Aucune voix installée. Installez une voix conseillée ci-dessous (Siwis recommandée).';
       } else {
         status.className = 'bntts-status bntts-ok';
         status.textContent = '● Piper prêt – ' + st.voices.length + ' voix installée' + (st.voices.length > 1 ? 's' : '') + ', fonctionne hors ligne';
       }
       if (job && lastJobState === 'running' && job.state === 'done') {
-        if (!cfg.voice) piperCmd('warmup', { voice: cfg.voice });
+        const spec = pendingSelect && pendingSelect.key === job.key ? suggestedSpec(pendingSelect, st.voices) : null;
+        pendingSelect = null;
+        if (spec) selectVoice(spec);
+        else piperCmd('warmup', { voice: cfg.voice });
         fillCatalog(true);
       }
       lastJobState = job ? job.state : null;
@@ -917,10 +1009,8 @@
       fillCatalog(true);
     });
     langSel.addEventListener('change', () => fillCatalog(false));
-    bAdd.addEventListener('click', async () => {
-      if (!catSel.value) return;
-      lastJobState = 'running';
-      apply(await piperCmd('addVoice', { voice: catSel.value }));
+    bAdd.addEventListener('click', () => {
+      if (catSel.value) download(catSel.value);
     });
 
     refresh();
@@ -1040,6 +1130,11 @@
     #bntts-panel .bntts-status.bntts-ok { background:#e0f2f1; color:#00695c; }
     #bntts-panel .bntts-status.bntts-warn { background:#fff3e0; color:#e65100; }
     #bntts-panel .bntts-progress { width:100%; height:8px; }
+    #bntts-panel .bntts-suggest-item { display:flex; align-items:center; justify-content:space-between; gap:8px;
+      border:1px solid #d7ecea; border-radius:4px; padding:6px 8px; margin:4px 0; }
+    #bntts-panel .bntts-suggest-item.bntts-in-use { background:#e0f2f1; }
+    #bntts-panel .bntts-suggest-item button { flex:0 0 auto; white-space:nowrap; }
+    #bntts-panel .bntts-status.bntts-row { justify-content:space-between; }
     #bntts-panel details { margin-top:6px; }
     #bntts-panel .bntts-help { background:#f5f9f9; border:1px solid #d7ecea; border-radius:4px; padding:4px 8px; margin:0 0 6px; }
     #bntts-panel .bntts-help summary { color:#00695c; font-weight:600; }

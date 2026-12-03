@@ -38,17 +38,28 @@ Internet n'est nécessaire que pour télécharger une voix ; ensuite les annonce
 
 Dans le panneau TTS → moteur **Piper** :
 
-- **Télécharger une voix** : choisir la langue puis la voix dans le catalogue officiel Piper (qualité, nombre
-  de voix et taille indiqués). `fr_FR-siwis-medium` est proposée par défaut. Autres voix françaises :
-  upmc, tom, gilles, mls… Écouter les voix : https://rhasspy.github.io/piper-samples/
+- **Voix conseillées** : installation et sélection en un clic de **Siwis** (`fr_FR-siwis-medium`, voix
+  féminine, recommandée, CC BY 4.0) ou de **Pierre** (locuteur « pierre » de `fr_FR-upmc-medium`, voix
+  masculine, CC BY-SA 4.0). Les deux se valent : comparez-les dans la salle, à travers la sono.
+- **Autres voix** : tout le catalogue officiel Piper (qualité, nombre de voix et taille indiqués). Les voix
+  « low » sont signalées comme déconseillées en sono (son étouffé, moins intelligible).
+  Écouter les voix : https://rhasspy.github.io/piper-samples/
 - **Voix** : choix parmi les voix installées (« Automatique » = première voix française). Les voix à plusieurs
   locuteurs (ex. `fr_FR-upmc-medium` : Jessica / Pierre) apparaissent une ligne par locuteur.
   « Supprimer cette voix » libère la place.
 
 La voix est chargée dès l'ouverture de la page Déroulement, pour que la première annonce ne soit pas retardée.
+Le débit est légèrement ralenti et les pauses entre phrases allongées, pour rester intelligible dans une salle.
+
+Limite connue : la phonémisation (espeak-ng) bascule en anglais les noms qui « ressemblent » à de l'anglais
+(ex. Wembanyama, Koulibaly) et lit mal certains noms slaves ou scandinaves. Testez les noms du tournoi avant
+la compétition.
 
 Les voix sont enregistrées dans le stockage privé de l'extension (OPFS) et disparaissent si l'extension est
-désinstallée. Elles proviennent de l'étiquette `v1.0.0` du dépôt `rhasspy/piper-voices` (Hugging Face).
+désinstallée. Elles proviennent du dépôt `rhasspy/piper-voices` (Hugging Face) : catalogue de l'étiquette
+`v1.0.0` ; Siwis et UPMC sont prises dans leur version réentraînée (novembre 2026, licence clarifiée), avec
+repli sur `v1.0.0` si cette version est indisponible. Une voix téléchargée avant cette mise à jour affiche
+un bouton « Mettre à jour ».
 
 ## Sécurité des clés
 
