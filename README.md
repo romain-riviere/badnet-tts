@@ -18,6 +18,10 @@ Après une mise à jour des fichiers : bouton ⟳ sur l'extension, puis F5 sur B
 
 Si un moteur échoue (pas d'internet, clé invalide, plus de crédits), la voix du navigateur prend le relais automatiquement.
 
+Dans le panneau TTS, chaque moteur a une rubrique « ℹ️ Comment configurer … ? » (ouverte tant que le moteur
+n'est pas configuré) avec les étapes, les coûts et les liens utiles, et un bouton « 🔑 Obtenir » à côté du
+champ de clé ouvre directement la page des clés API du service.
+
 | Moteur | Ce qu'il faut renseigner | Où l'obtenir |
 |---|---|---|
 | **ElevenLabs** | Clé API | elevenlabs.io → Profile → API Keys. Les voix de la bibliothèque (voix françaises natives) nécessitent un abonnement payant ; collez leur ID dans « Autre ». |
