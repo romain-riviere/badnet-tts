@@ -35,7 +35,8 @@
     elevenlabs: {
       label: 'ElevenLabs',
       fields: [
-        { k: 'key', label: 'Clé API', type: 'password', placeholder: 'sk_...' },
+        { k: 'key', label: 'Clé API', type: 'password', placeholder: 'sk_...',
+          link: 'https://elevenlabs.io/app/settings/api-keys' },
         {
           k: 'voice', label: 'Voix', type: 'voice', placeholder: 'ID de voix',
           options: [
@@ -57,6 +58,22 @@
           ],
         },
       ],
+      help: {
+        intro: 'Voix très naturelles. Offre gratuite limitée en crédits chaque mois, puis abonnement.',
+        steps: [
+          'Créez un compte sur elevenlabs.io (l’offre gratuite suffit pour essayer).',
+          'Menu en bas à gauche → Developers → API Keys → « Create API key ».',
+          'Donnez-lui un nom (ex. « BadNet »). Vous pouvez limiter ses droits à « Text to Speech ».',
+          'Copiez la clé (elle commence par sk_) et collez-la dans le champ « Clé API » ci-dessous. Elle n’est affichée qu’une fois.',
+          'Choisissez une voix. Pour une voix de la bibliothèque (voix françaises natives, abonnement payant) : Voices → … → « Copy voice ID », puis « Autre (saisie libre) ».',
+        ],
+        cost: 'Environ 1 crédit par caractère avec Multilingual v2, 0,5 avec Flash v2.5. Une annonce de match ≈ 100 caractères.',
+        links: [
+          ['Clés API', 'https://elevenlabs.io/app/settings/api-keys'],
+          ['Bibliothèque de voix', 'https://elevenlabs.io/app/voice-library'],
+          ['Tarifs', 'https://elevenlabs.io/pricing'],
+        ],
+      },
       defaults: { key: '', voice: 'EXAVITQu4vr4xnSDxMaL', model: 'eleven_multilingual_v2' },
       ready: (c) => !!c.key,
       request: (text, c, rate) => ({
@@ -75,7 +92,8 @@
     google: {
       label: 'Google Cloud TTS',
       fields: [
-        { k: 'key', label: 'Clé API Google Cloud', type: 'password', placeholder: 'AIza...' },
+        { k: 'key', label: 'Clé API Google Cloud', type: 'password', placeholder: 'AIza...',
+          link: 'https://console.cloud.google.com/apis/credentials' },
         {
           k: 'voice', label: 'Voix', type: 'voice', placeholder: 'ex. fr-FR-Chirp3-HD-Aoede',
           options: [
@@ -94,6 +112,24 @@
           ],
         },
       ],
+      help: {
+        intro: 'Voix Google de très bonne qualité. Un quota gratuit mensuel couvre largement un tournoi, mais la facturation doit être activée.',
+        steps: [
+          'Ouvrez la console Google Cloud et créez un projet (ex. « badnet-tts »).',
+          'Activez la facturation sur ce projet (une carte est demandée, même pour le quota gratuit).',
+          'Activez l’API « Cloud Text-to-Speech » (lien ci-dessous → « Activer »).',
+          'API et services → Identifiants → « Créer des identifiants » → « Clé API ».',
+          'Modifiez la clé → « Restreindre la clé » → cochez uniquement « Cloud Text-to-Speech API » → Enregistrer.',
+          'Copiez la clé (elle commence par AIza) et collez-la ci-dessous.',
+        ],
+        cost: 'Quota gratuit chaque mois selon le type de voix, puis paiement au caractère (voir les tarifs).',
+        links: [
+          ['Activer l’API', 'https://console.cloud.google.com/apis/library/texttospeech.googleapis.com'],
+          ['Identifiants (clés API)', 'https://console.cloud.google.com/apis/credentials'],
+          ['Liste des voix', 'https://cloud.google.com/text-to-speech/docs/list-voices-and-types'],
+          ['Tarifs', 'https://cloud.google.com/text-to-speech/pricing'],
+        ],
+      },
       defaults: { key: '', voice: 'fr-FR-Chirp3-HD-Aoede' },
       ready: (c) => !!c.key,
       request: (text, c, rate) => {
@@ -116,7 +152,8 @@
     openai: {
       label: 'OpenAI TTS',
       fields: [
-        { k: 'key', label: 'Clé API OpenAI', type: 'password', placeholder: 'sk-...' },
+        { k: 'key', label: 'Clé API OpenAI', type: 'password', placeholder: 'sk-...',
+          link: 'https://platform.openai.com/api-keys' },
         {
           k: 'model', label: 'Modèle', type: 'select',
           options: [
@@ -136,6 +173,23 @@
         },
         { k: 'instructions', label: 'Instructions de style (gpt-4o-mini-tts)', type: 'textarea' },
       ],
+      help: {
+        intro: 'Voix naturelles ; avec gpt-4o-mini-tts, le ton se règle par des instructions écrites. Paiement à l’usage (crédits prépayés).',
+        steps: [
+          'Créez un compte sur platform.openai.com (un abonnement ChatGPT ne donne pas accès à l’API).',
+          'Settings → Billing : ajoutez un moyen de paiement et quelques dollars de crédit.',
+          'API keys → « Create new secret key », nommez-la (ex. « BadNet »).',
+          'Copiez la clé (elle commence par sk-) et collez-la ci-dessous. Elle n’est affichée qu’une fois.',
+          'Écoutez les voix sur openai.fm, puis choisissez la voix et le modèle.',
+        ],
+        cost: 'Quelques centimes pour des centaines d’annonces (voir les tarifs).',
+        links: [
+          ['Clés API', 'https://platform.openai.com/api-keys'],
+          ['Facturation', 'https://platform.openai.com/settings/organization/billing/overview'],
+          ['Écouter les voix', 'https://www.openai.fm'],
+          ['Tarifs', 'https://openai.com/api/pricing'],
+        ],
+      },
       defaults: {
         key: '', model: 'gpt-4o-mini-tts', voice: 'coral',
         instructions:
@@ -159,7 +213,8 @@
     azure: {
       label: 'Azure Speech',
       fields: [
-        { k: 'key', label: 'Clé Azure Speech', type: 'password' },
+        { k: 'key', label: 'Clé Azure Speech', type: 'password',
+          link: 'https://portal.azure.com/#browse/Microsoft.CognitiveServices%2Faccounts' },
         { k: 'region', label: 'Région', type: 'text', placeholder: 'ex. francecentral, westeurope' },
         {
           k: 'voice', label: 'Voix', type: 'voice', placeholder: 'ex. fr-FR-DeniseNeural',
@@ -175,6 +230,23 @@
           ],
         },
       ],
+      help: {
+        intro: 'Voix neuronales Microsoft. Le niveau gratuit (F0) offre un quota mensuel qui suffit pour un tournoi.',
+        steps: [
+          'Créez un compte Azure sur portal.azure.com (une carte est demandée à l’inscription).',
+          'Créez une ressource « Speech » (lien ci-dessous) : choisissez un groupe de ressources, la région « France Central » et le niveau tarifaire « Free F0 ».',
+          'Une fois la ressource créée : menu « Clés et point de terminaison ».',
+          'Copiez « Clé 1 » dans le champ « Clé Azure Speech » ci-dessous.',
+          'Copiez « Emplacement/Région » (ex. francecentral) dans le champ « Région ».',
+        ],
+        cost: 'Niveau Free F0 : quota gratuit chaque mois. Au-delà, paiement au caractère (niveau S0).',
+        links: [
+          ['Créer une ressource Speech', 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices'],
+          ['Mes ressources (clés)', 'https://portal.azure.com/#browse/Microsoft.CognitiveServices%2Faccounts'],
+          ['Galerie des voix', 'https://speech.microsoft.com/portal/voicegallery'],
+          ['Tarifs', 'https://azure.microsoft.com/pricing/details/cognitive-services/speech-services/'],
+        ],
+      },
       defaults: { key: '', region: 'francecentral', voice: 'fr-FR-DeniseNeural' },
       ready: (c) => !!c.key && !!c.region,
       request: (text, c, rate) => ({
@@ -196,6 +268,17 @@
     piper: {
       label: 'Piper (gratuit, hors ligne)',
       fields: [], // custom-rendered in the panel (voices download / remove)
+      help: {
+        intro: 'Gratuit, sans compte ni clé : la voix est calculée sur cet ordinateur. Fonctionne sans internet une fois la voix téléchargée.',
+        steps: [
+          'Dans « Télécharger une voix », laissez la langue « Français ».',
+          'Choisissez une voix (fr_FR-siwis-medium est recommandée) et cliquez sur « Télécharger » (quelques dizaines de Mo, une seule fois).',
+          'Sélectionnez-la dans la liste « Voix », puis cliquez sur « Tester ».',
+          'Qualité « medium » ou « high » conseillée ; « low » est plus rapide mais moins naturelle.',
+        ],
+        cost: 'Gratuit. Uniquement dans l’extension Chrome / Edge (pas en userscript).',
+        links: [['Écouter les voix Piper', 'https://rhasspy.github.io/piper-samples/']],
+      },
       defaults: { voice: '' },
       ready: () => !!canUseBackground,
       // Runs in the extension's offscreen document (WebAssembly), no network once the voice is downloaded.
@@ -209,6 +292,17 @@
     browser: {
       label: 'Voix du navigateur',
       fields: [], // custom-rendered in the panel (voice list + pitch)
+      help: {
+        intro: 'Aucune configuration : utilise les voix installées dans le navigateur ou le système. Sert aussi de secours si un autre moteur échoue.',
+        steps: [
+          'Microsoft Edge : choisissez une voix « Online (Natural) », par exemple « Microsoft Denise Online (Natural) ». Ce sont les plus naturelles (internet requis, texte envoyé à Microsoft).',
+          'Chrome : la voix « Google français » est correcte (internet requis).',
+          'Pour plus de voix hors ligne sous Windows : Paramètres → Heure et langue → Voix → Ajouter des voix → Français.',
+          'Si la liste est vide, rechargez la page (F5).',
+        ],
+        cost: 'Gratuit.',
+        links: [],
+      },
       defaults: { voiceURI: '', pitch: 1 },
       ready: () => true,
     },
@@ -594,10 +688,32 @@
     return e;
   }
 
+  function externalLink(url, text) {
+    return el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: text });
+  }
+
+  // "How to set up this engine" box: open by default while the engine isn't configured yet.
+  function renderHelp(engine, cfg) {
+    const h = engine.help;
+    if (!h) return null;
+    const d = el('details', { className: 'bntts-help', open: !engine.ready(cfg) }, [
+      el('summary', { textContent: 'ℹ️ Comment configurer ' + engine.label.replace(/ \(.*\)$/, '') + ' ?' }),
+    ]);
+    if (h.intro) d.append(el('p', { textContent: h.intro }));
+    if (h.steps && h.steps.length) d.append(el('ol', {}, h.steps.map((t) => el('li', { textContent: t }))));
+    if (h.cost) d.append(el('p', { className: 'bntts-hint', textContent: '💶 ' + h.cost }));
+    if (h.links && h.links.length) {
+      d.append(el('div', { className: 'bntts-links' }, h.links.map(([t, u]) => externalLink(u, t + ' ↗'))));
+    }
+    return d;
+  }
+
   function renderEngineFields(box) {
     box.textContent = '';
     const id = settings.engine;
     const cfg = settings.cfg[id];
+    const help = renderHelp(ENGINES[id], cfg);
+    if (help) box.append(help);
 
     if (id === 'browser') {
       const sel = el('select');
@@ -662,7 +778,12 @@
       } else {
         input = el('input', { type: f.type, placeholder: f.placeholder || '', value: cfg[f.k] || '', autocomplete: 'off' });
         input.addEventListener('input', () => { cfg[f.k] = input.value.trim(); saveSettings(); });
-        box.append(el('label', {}, [f.label, input]));
+        if (f.link) {
+          const go = externalLink(f.link, '🔑 Obtenir');
+          go.className = 'bntts-keylink';
+          go.title = 'Ouvrir la page des clés dans un nouvel onglet';
+          box.append(el('label', {}, [f.label, el('span', { className: 'bntts-keyrow' }, [input, go])]));
+        } else box.append(el('label', {}, [f.label, input]));
       }
     });
   }
@@ -920,6 +1041,18 @@
     #bntts-panel .bntts-status.bntts-warn { background:#fff3e0; color:#e65100; }
     #bntts-panel .bntts-progress { width:100%; height:8px; }
     #bntts-panel details { margin-top:6px; }
+    #bntts-panel .bntts-help { background:#f5f9f9; border:1px solid #d7ecea; border-radius:4px; padding:4px 8px; margin:0 0 6px; }
+    #bntts-panel .bntts-help summary { color:#00695c; font-weight:600; }
+    #bntts-panel .bntts-help p { margin:6px 0; }
+    #bntts-panel .bntts-help ol { margin:6px 0; padding-left:18px; }
+    #bntts-panel .bntts-help li { margin:3px 0; }
+    #bntts-panel .bntts-links { display:flex; flex-wrap:wrap; gap:4px 10px; margin:6px 0 2px; }
+    #bntts-panel a { color:#00796b; }
+    #bntts-panel .bntts-keyrow { display:flex; gap:4px; align-items:center; margin-top:2px; }
+    #bntts-panel .bntts-keyrow input { flex:1; min-width:0; margin:0; }
+    #bntts-panel a.bntts-keylink { flex:0 0 auto; padding:3px 8px; border-radius:4px; background:#26a69a; color:#fff;
+      text-decoration:none; font-size:12px; white-space:nowrap; }
+    #bntts-panel a.bntts-keylink:hover { background:#1e877d; }
     #bntts-panel summary { cursor:pointer; color:#666; }
     #bntts-panel .bntts-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
     #bntts-panel .bntts-head button { border:0; background:none; font-size:18px; cursor:pointer; }
