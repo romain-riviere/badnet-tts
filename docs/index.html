@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BadNet TTS Annonces</title>
+  <meta name="description" content="Extension Chrome / Edge : annonces vocales des matchs et des terrains sur la page Déroulement de BadNet.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="icon.png" alt="" width="32" height="32">BadNet TTS Annonces</a>
+      <nav>
+        <a href="./" aria-current="page">Accueil</a>
+        <a href="confidentialite.html">Confidentialité</a>
+        <a href="conditions.html">Conditions d’utilisation</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <img src="icon.png" alt="Icône BadNet TTS Annonces" width="112" height="112">
+      <div>
+        <h1>Annonces vocales pour vos tournois</h1>
+        <p>Extension Chrome et Edge qui appelle les matchs à voix haute depuis la page « Déroulement » de BadNet : terrain, numéro du match et joueurs, en un clic.</p>
+        <a class="btn" href="https://github.com/romain-riviere/badnet-tts/releases">Télécharger</a>
+        <a class="btn secondary" href="https://github.com/romain-riviere/badnet-tts">Code source</a>
+      </div>
+    </section>
+
+    <h2>Fonctionnalités</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>📢 Appel de terrain</h3>
+        <p>Le bouton de chaque terrain annonce « Terrain N. Début du match, s’il vous plaît. »</p>
+      </div>
+      <div class="card">
+        <h3>🏸 Annonce complète du match</h3>
+        <p>Un bouton à côté de chaque match annonce le terrain, le numéro du match et les joueurs (« Prénom Nom »).</p>
+      </div>
+      <div class="card">
+        <h3>🏷️ Sponsors des terrains</h3>
+        <p>Associez un sponsor à chaque terrain : il est lu dans l’annonce et mémorisé par tournoi.</p>
+      </div>
+      <div class="card">
+        <h3>🔇 Toujours une voix</h3>
+        <p>Si un service de voix est indisponible, la voix du navigateur prend le relais automatiquement.</p>
+      </div>
+    </div>
+
+    <h2>Moteurs de voix</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Moteur</th><th>Coût</th><th>Ce qu’il faut</th></tr></thead>
+        <tbody>
+          <tr><td>Piper</td><td>Gratuit</td><td>Rien : la voix est calculée sur l’ordinateur et fonctionne hors ligne après un premier téléchargement.</td></tr>
+          <tr><td>Voix du navigateur</td><td>Gratuit</td><td>Rien. Dans Edge, les voix « Online (Natural) » sont les plus naturelles.</td></tr>
+          <tr><td>ElevenLabs</td><td>Offre gratuite puis abonnement</td><td>Votre clé API ElevenLabs.</td></tr>
+          <tr><td>Google Cloud TTS</td><td>Quota gratuit puis à l’usage</td><td>Votre clé API Google Cloud.</td></tr>
+          <tr><td>OpenAI TTS</td><td>À l’usage</td><td>Votre clé API OpenAI.</td></tr>
+          <tr><td>Azure Speech</td><td>Niveau gratuit puis à l’usage</td><td>Votre clé et région Azure Speech.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Le panneau de réglages explique pas à pas comment obtenir chaque clé, avec un lien direct vers la bonne page.</p>
+
+    <h2>Utilisation</h2>
+    <ol>
+      <li>Installez l’extension dans Chrome ou Edge.</li>
+      <li>Ouvrez la page « Déroulement » de votre tournoi sur BadNet.</li>
+      <li>Cliquez sur <strong>TTS</strong> pour choisir le moteur et la voix, puis sur un 📢 pour annoncer.</li>
+    </ol>
+
+    <h2>Vos données</h2>
+    <p>L’extension ne collecte aucune donnée : pas de compte, pas de statistiques, pas de serveur. Vos réglages et clés restent sur votre ordinateur. Détails dans la <a href="confidentialite.html">politique de confidentialité</a>.</p>
+
+    <p class="note">Extension indépendante et gratuite, non affiliée à BadNet. Logiciel libre sous licence GNU GPL v3.</p>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Romain Rivière</span>
+      <a href="confidentialite.html">Confidentialité</a>
+      <a href="conditions.html">Conditions d’utilisation</a>
+      <a href="https://github.com/romain-riviere/badnet-tts">GitHub</a>
+      <a href="https://github.com/romain-riviere/badnet-tts/issues">Contact</a>
+    </div>
+  </footer>
+</body>
+</html>

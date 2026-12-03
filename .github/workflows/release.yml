@@ -7,10 +7,12 @@
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   CWS_PUBLISHER_ID   Developer Dashboard → Account → Publisher ID
 #   CWS_EXTENSION_ID   ID of the item in the Chrome Web Store (not the dev ID from the manifest "key")
-#   CWS_CLIENT_ID      OAuth client (Google Cloud project with the Chrome Web Store API enabled)
-#   CWS_CLIENT_SECRET
-#   CWS_REFRESH_TOKEN  refresh token for the account that owns the item, scope
-#                      https://www.googleapis.com/auth/chromewebstore
+# plus ONE way to authenticate (Google Cloud project with the Chrome Web Store API enabled):
+#   CWS_SERVICE_ACCOUNT_KEY  (recommended) JSON key of a service account whose email is added in
+#                      Developer Dashboard → Account → Service accounts. No consent screen needed.
+#   or CWS_CLIENT_ID + CWS_CLIENT_SECRET + CWS_REFRESH_TOKEN: OAuth client and refresh token for the
+#                      account that owns the item, scope https://www.googleapis.com/auth/chromewebstore
+# If CWS_SERVICE_ACCOUNT_KEY is set, it is used and the OAuth secrets are ignored.
 #
 # The first version of the item must be created by hand in the Developer Dashboard;
 # the API can only update an existing item.
@@ -86,9 +88,21 @@ jobs:
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
         run: |
+          required="CWS_PUBLISHER_ID CWS_EXTENSION_ID"
+          if [ -n "$CWS_SERVICE_ACCOUNT_KEY" ]; then
+            echo "Authentication: service account (CWS_SERVICE_ACCOUNT_KEY)"
+            if ! jq -e '.client_email and .private_key' > /dev/null 2>&1 <<< "$CWS_SERVICE_ACCOUNT_KEY"; then
+              echo "::error::CWS_SERVICE_ACCOUNT_KEY is not a service account JSON key (paste the whole downloaded .json file)"
+              exit 1
+            fi
+          else
+            echo "Authentication: OAuth refresh token"
+            required="$required CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN"
+          fi
           missing=0
-          for name in CWS_PUBLISHER_ID CWS_EXTENSION_ID CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN; do
+          for name in $required; do
             if [ -z "${!name}" ]; then
               echo "::error::Repository secret $name is missing or empty (Settings → Secrets and variables → Actions → Secrets → Repository secrets)"
               missing=1
@@ -101,13 +115,52 @@ jobs:
           CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          SA_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
         run: |
           set -euo pipefail
-          token=$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
-            --data-urlencode "client_id=$CLIENT_ID" \
-            --data-urlencode "client_secret=$CLIENT_SECRET" \
-            --data-urlencode "refresh_token=$REFRESH_TOKEN" \
-            --data-urlencode "grant_type=refresh_token" | jq -r .access_token)
+          # call <label> <curl args...>: prints the response body; on HTTP >= 400 shows Google's error and fails.
+          call() {
+            local label=$1; shift
+            local out code body
+            out=$(curl -sS -w '\n%{http_code}' "$@") || { echo "::error::$label: request failed" >&2; return 1; }
+            code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" -ge 400 ]; then
+              msg=$(jq -r 'if (.error | type) == "object" then [.error.status, .error.message] else [.error, .error_description] end | map(select(type == "string")) | join(": ")' <<< "$body" 2>/dev/null || true)
+              echo "$body" >&2
+              echo "::error::$label failed (HTTP $code): ${msg:-see response above}" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+          scope=https://www.googleapis.com/auth/chromewebstore
+          if [ -n "$SA_KEY" ]; then
+            # Service account: sign a JWT with the key and exchange it for an access token.
+            b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+            keyfile=$(mktemp); trap 'rm -f "$keyfile"' EXIT
+            jq -r .private_key <<< "$SA_KEY" > "$keyfile"
+            now=$(date +%s)
+            header=$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)
+            claims=$(jq -cn --arg iss "$(jq -r .client_email <<< "$SA_KEY")" --arg scope "$scope" --argjson now "$now" \
+              '{iss: $iss, scope: $scope, aud: "https://oauth2.googleapis.com/token", iat: $now, exp: ($now + 3600)}' | b64url)
+            sig=$(printf '%s' "$header.$claims" | openssl dgst -sha256 -sign "$keyfile" | b64url)
+            res=$(call "Google service account token request" https://oauth2.googleapis.com/token \
+              --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" \
+              --data-urlencode "assertion=$header.$claims.$sig") || {
+              echo "::error::Check that CWS_SERVICE_ACCOUNT_KEY is the full JSON key of an active service account (invalid_grant = key deleted or disabled)."
+              exit 1
+            }
+          else
+            res=$(call "Google OAuth token request" https://oauth2.googleapis.com/token \
+              --data-urlencode "client_id=$CLIENT_ID" \
+              --data-urlencode "client_secret=$CLIENT_SECRET" \
+              --data-urlencode "refresh_token=$REFRESH_TOKEN" \
+              --data-urlencode "grant_type=refresh_token") || {
+              echo "::error::invalid_client = CWS_CLIENT_ID / CWS_CLIENT_SECRET don't match; unauthorized_client = CWS_REFRESH_TOKEN was issued to another OAuth client; invalid_grant = refresh token expired or revoked."
+              exit 1
+            }
+          fi
+          token=$(jq -r '.access_token // empty' <<< "$res")
+          [ -n "$token" ] || { echo "::error::No access_token in Google's answer"; exit 1; }
           echo "::add-mask::$token"
           echo "CWS_TOKEN=$token" >> "$GITHUB_ENV"
 
@@ -116,8 +169,22 @@ jobs:
           ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
         run: |
           set -euo pipefail
+          # call <label> <curl args...>: prints the response body; on HTTP >= 400 shows Google's error and fails.
+          call() {
+            local label=$1; shift
+            local out code body
+            out=$(curl -sS -w '\n%{http_code}' "$@") || { echo "::error::$label: request failed" >&2; return 1; }
+            code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" -ge 400 ]; then
+              msg=$(jq -r 'if (.error | type) == "object" then [.error.status, .error.message] else [.error, .error_description] end | map(select(type == "string")) | join(": ")' <<< "$body" 2>/dev/null || true)
+              echo "$body" >&2
+              echo "::error::$label failed (HTTP $code): ${msg:-see response above}" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
           api=https://chromewebstore.googleapis.com
-          res=$(curl -sS --fail-with-body -X POST "$api/upload/v2/$ITEM:upload" \
+          res=$(call "Upload" -X POST "$api/upload/v2/$ITEM:upload" \
             -H "Authorization: Bearer $CWS_TOKEN" \
             -H "Content-Type: application/zip" \
             --data-binary "@$ZIP")
@@ -126,7 +193,7 @@ jobs:
           for i in $(seq 1 30); do
             [ "$state" = "IN_PROGRESS" ] || break
             sleep 10
-            res=$(curl -sS --fail-with-body "$api/v2/$ITEM:fetchStatus" -H "Authorization: Bearer $CWS_TOKEN")
+            res=$(call "Upload status" "$api/v2/$ITEM:fetchStatus" -H "Authorization: Bearer $CWS_TOKEN")
             state=$(jq -r '.lastAsyncUploadState // empty' <<< "$res")
             echo "upload state: $state"
           done
@@ -142,10 +209,25 @@ jobs:
           ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
         run: |
           set -euo pipefail
-          curl -sS --fail-with-body -X POST "https://chromewebstore.googleapis.com/v2/$ITEM:publish" \
+          # call <label> <curl args...>: prints the response body; on HTTP >= 400 shows Google's error and fails.
+          call() {
+            local label=$1; shift
+            local out code body
+            out=$(curl -sS -w '\n%{http_code}' "$@") || { echo "::error::$label: request failed" >&2; return 1; }
+            code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" -ge 400 ]; then
+              msg=$(jq -r 'if (.error | type) == "object" then [.error.status, .error.message] else [.error, .error_description] end | map(select(type == "string")) | join(": ")' <<< "$body" 2>/dev/null || true)
+              echo "$body" >&2
+              echo "::error::$label failed (HTTP $code): ${msg:-see response above}" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+          call "Submit for review" -X POST "https://chromewebstore.googleapis.com/v2/$ITEM:publish" \
             -H "Authorization: Bearer $CWS_TOKEN" \
             -H "Content-Type: application/json" \
             -d '{}'
+          echo
 
       - name: GitHub release
         if: github.ref_type == 'tag'
