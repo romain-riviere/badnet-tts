@@ -103,11 +103,30 @@ jobs:
           REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
         run: |
           set -euo pipefail
-          token=$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
+          # call <label> <curl args...>: prints the response body; on HTTP >= 400 shows Google's error and fails.
+          call() {
+            local label=$1; shift
+            local out code body
+            out=$(curl -sS -w '\n%{http_code}' "$@") || { echo "::error::$label: request failed" >&2; return 1; }
+            code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" -ge 400 ]; then
+              msg=$(jq -r 'if (.error | type) == "object" then [.error.status, .error.message] else [.error, .error_description] end | map(select(type == "string")) | join(": ")' <<< "$body" 2>/dev/null || true)
+              echo "$body" >&2
+              echo "::error::$label failed (HTTP $code): ${msg:-see response above}" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+          res=$(call "Google OAuth token request" https://oauth2.googleapis.com/token \
             --data-urlencode "client_id=$CLIENT_ID" \
             --data-urlencode "client_secret=$CLIENT_SECRET" \
             --data-urlencode "refresh_token=$REFRESH_TOKEN" \
-            --data-urlencode "grant_type=refresh_token" | jq -r .access_token)
+            --data-urlencode "grant_type=refresh_token") || {
+            echo "::error::invalid_client = CWS_CLIENT_ID / CWS_CLIENT_SECRET don't match; unauthorized_client = CWS_REFRESH_TOKEN was issued to another OAuth client; invalid_grant = refresh token expired or revoked."
+            exit 1
+          }
+          token=$(jq -r '.access_token // empty' <<< "$res")
+          [ -n "$token" ] || { echo "::error::No access_token in Google's answer"; exit 1; }
           echo "::add-mask::$token"
           echo "CWS_TOKEN=$token" >> "$GITHUB_ENV"
 
@@ -116,8 +135,22 @@ jobs:
           ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
         run: |
           set -euo pipefail
+          # call <label> <curl args...>: prints the response body; on HTTP >= 400 shows Google's error and fails.
+          call() {
+            local label=$1; shift
+            local out code body
+            out=$(curl -sS -w '\n%{http_code}' "$@") || { echo "::error::$label: request failed" >&2; return 1; }
+            code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" -ge 400 ]; then
+              msg=$(jq -r 'if (.error | type) == "object" then [.error.status, .error.message] else [.error, .error_description] end | map(select(type == "string")) | join(": ")' <<< "$body" 2>/dev/null || true)
+              echo "$body" >&2
+              echo "::error::$label failed (HTTP $code): ${msg:-see response above}" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
           api=https://chromewebstore.googleapis.com
-          res=$(curl -sS --fail-with-body -X POST "$api/upload/v2/$ITEM:upload" \
+          res=$(call "Upload" -X POST "$api/upload/v2/$ITEM:upload" \
             -H "Authorization: Bearer $CWS_TOKEN" \
             -H "Content-Type: application/zip" \
             --data-binary "@$ZIP")
@@ -126,7 +159,7 @@ jobs:
           for i in $(seq 1 30); do
             [ "$state" = "IN_PROGRESS" ] || break
             sleep 10
-            res=$(curl -sS --fail-with-body "$api/v2/$ITEM:fetchStatus" -H "Authorization: Bearer $CWS_TOKEN")
+            res=$(call "Upload status" "$api/v2/$ITEM:fetchStatus" -H "Authorization: Bearer $CWS_TOKEN")
             state=$(jq -r '.lastAsyncUploadState // empty' <<< "$res")
             echo "upload state: $state"
           done
@@ -142,10 +175,25 @@ jobs:
           ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
         run: |
           set -euo pipefail
-          curl -sS --fail-with-body -X POST "https://chromewebstore.googleapis.com/v2/$ITEM:publish" \
+          # call <label> <curl args...>: prints the response body; on HTTP >= 400 shows Google's error and fails.
+          call() {
+            local label=$1; shift
+            local out code body
+            out=$(curl -sS -w '\n%{http_code}' "$@") || { echo "::error::$label: request failed" >&2; return 1; }
+            code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" -ge 400 ]; then
+              msg=$(jq -r 'if (.error | type) == "object" then [.error.status, .error.message] else [.error, .error_description] end | map(select(type == "string")) | join(": ")' <<< "$body" 2>/dev/null || true)
+              echo "$body" >&2
+              echo "::error::$label failed (HTTP $code): ${msg:-see response above}" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+          call "Submit for review" -X POST "https://chromewebstore.googleapis.com/v2/$ITEM:publish" \
             -H "Authorization: Bearer $CWS_TOKEN" \
             -H "Content-Type: application/json" \
             -d '{}'
+          echo
 
       - name: GitHub release
         if: github.ref_type == 'tag'
