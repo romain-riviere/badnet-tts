@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BadNet TTS Annonces",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Annonces vocales (text-to-speech) sur la page Déroulement de BadNet.",
   "icons": {
     "16": "icons/icon16.png",
