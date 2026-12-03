@@ -8,11 +8,23 @@
 
 import { createPiperPhonemize } from './vendor/piper/piper_phonemize.js';
 
-// Voice files pinned to the v1.0.0 tag of the official repository (stable format).
-const VOICES_BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/';
+// Official voice repository. The catalogue (voices.json) is pinned to the stable v1.0.0 tag.
+const REPO = 'https://huggingface.co/rhasspy/piper-voices/resolve/';
+const CATALOG_REV = 'v1.0.0';
+// Voices retrained on licence-clean data (Nov. 2026, replacing the "lessac"-derived weights):
+// their files are fetched from that revision first, falling back to v1.0.0 if it isn't available.
+export const VOICE_REVISIONS = {
+  'fr_FR-siwis-medium': 'cf910fb',
+  'fr_FR-upmc-medium': '03b8afc',
+};
 const VENDOR = new URL('./vendor/', import.meta.url).href;
 const OPFS_DIR = 'piper-voices';
-const SENTENCE_SILENCE = 0.25; // seconds between sentences
+// Tuned for a PA system in a sports hall: slightly slower speech, clearer pauses between sentences.
+const SENTENCE_SILENCE = 0.4; // seconds between sentences
+const PACE = 1.1; // length_scale multiplier (> 1 = slower)
+// Used when the voice config has no inference section (retrained voices' defaults).
+const DEFAULT_NOISE_SCALE = 0.5;
+const DEFAULT_NOISE_W = 0.333;
 
 const ort = globalThis.ort;
 ort.env.wasm.numThreads = 1;
@@ -43,7 +55,7 @@ async function removeFile(name) {
 let catalogCache = null;
 export async function catalog(lang) {
   if (!catalogCache) {
-    const res = await fetch(VOICES_BASE + 'voices.json');
+    const res = await fetch(REPO + CATALOG_REV + '/voices.json');
     if (!res.ok) throw new Error('catalogue Piper indisponible (HTTP ' + res.status + ')');
     catalogCache = await res.json();
   }
@@ -72,7 +84,11 @@ export async function installedVoices() {
     if (!name.endsWith('.meta.json')) continue;
     try {
       const meta = JSON.parse(await (await handle.getFile()).text());
-      if (await readFile(meta.key + '.onnx')) out.push(meta);
+      if (!(await readFile(meta.key + '.onnx'))) continue;
+      // A newer revision exists and wasn't tried yet (voice downloaded by an older version).
+      const want = VOICE_REVISIONS[meta.key];
+      meta.outdated = !!want && meta.revision !== want && meta.wanted !== want;
+      out.push(meta);
     } catch (e) { /* ignore broken entry */ }
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));
@@ -103,10 +119,21 @@ export async function addVoice(key, onProgress) {
   const onnxPath = files.find(([p]) => p.endsWith('.onnx'))[0];
   const cfgPath = files.find(([p]) => p.endsWith('.onnx.json'))[0];
 
-  const cfgBlob = await fetchWithProgress(VOICES_BASE + cfgPath);
+  // Preferred revision first; config and model always come from the same revision.
+  const wanted = VOICE_REVISIONS[key];
+  let revision = wanted || CATALOG_REV;
+  let cfgBlob;
+  try {
+    cfgBlob = await fetchWithProgress(REPO + revision + '/' + cfgPath);
+  } catch (e) {
+    if (revision === CATALOG_REV) throw e;
+    console.warn('[piper] revision ' + revision + ' unavailable for ' + key + ', using ' + CATALOG_REV, e);
+    revision = CATALOG_REV;
+    cfgBlob = await fetchWithProgress(REPO + revision + '/' + cfgPath);
+  }
   const cfg = JSON.parse(await cfgBlob.text());
   const total = entry.files[onnxPath].size_bytes;
-  const onnx = await fetchWithProgress(VOICES_BASE + onnxPath, (loaded, t) => onProgress && onProgress(loaded, t || total));
+  const onnx = await fetchWithProgress(REPO + revision + '/' + onnxPath, (loaded, t) => onProgress && onProgress(loaded, t || total));
 
   // speaker names: config first, then catalogue (v1.0.0 configs often omit them)
   let map = cfg.speaker_id_map && Object.keys(cfg.speaker_id_map).length ? cfg.speaker_id_map : entry.speaker_id_map || {};
@@ -115,10 +142,12 @@ export async function addVoice(key, onProgress) {
   if (num > 1 && !speakers.length) speakers = Array.from({ length: num }, (_, i) => ({ name: 'voix ' + i, id: i }));
   if (num <= 1) speakers = [];
 
+  sessions.delete(key); // an update replaces a loaded model
   await writeFile(key + '.onnx', onnx);
   await writeFile(key + '.onnx.json', cfgBlob);
   await writeFile(key + '.meta.json', JSON.stringify({
     key, lang: entry.language.code, quality: entry.quality, speakers, sizeMB: Math.round(onnx.size / 1048576),
+    revision, wanted: wanted || null,
   }));
 }
 
@@ -195,7 +224,7 @@ export async function synthesize(text, voiceSpec, rate = 1) {
   const { session, config } = await loadVoice(key);
   const sampleRate = config.audio.sample_rate;
   const inf = config.inference || {};
-  const lengthScale = (inf.length_scale || 1) / Math.min(2, Math.max(0.5, Number(rate) || 1));
+  const lengthScale = ((inf.length_scale || 1) * PACE) / Math.min(2, Math.max(0.5, Number(rate) || 1));
   const multi = (config.num_speakers || 1) > 1;
 
   const idsList = await phonemize(splitSentences(text), config.espeak.voice);
@@ -206,7 +235,7 @@ export async function synthesize(text, voiceSpec, rate = 1) {
     const feeds = {
       input: new ort.Tensor('int64', BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
       input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
-      scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale ?? 0.667, lengthScale, inf.noise_w ?? 0.8]), [3]),
+      scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale ?? DEFAULT_NOISE_SCALE, lengthScale, inf.noise_w ?? DEFAULT_NOISE_W]), [3]),
     };
     if (multi) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(Number(speaker) || 0)]), [1]);
     const out = await session.run(feeds);
